@@ -1,0 +1,5 @@
+# WAS77WAS Update Center
+
+Mandatory for current and future WAS77WAS products. Check on launch after connection and on demand from Settings. Show installed and available versions, Arabic changes, measured bytes, speed and ETA when known. Separate consent to install from checking. Resume interrupted downloads and verify complete artifacts against metadata from the fixed authenticated publisher over HTTPS. Never embed credentials. Keep private feeds private. Retain the previous verified installation and restore on failed health checks. Never overwrite personal storage.
+
+Windows must refuse installation while editing, exporting, uploading or translating. Sites and PWAs stage separately on their own trusted origin and wait for a safe navigation outside active study and quizzes. Preserve progress, grades, trophies, XP, materials and local preferences. Test interrupted transfers, corrupt payload rejection, actual upgrades and rollback before shipping. No dependency on a chat or development environment.
