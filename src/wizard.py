@@ -225,9 +225,20 @@ class Wizard(QDialog):
 def check_updates(panel,automatic=False):
     if panel.worker or (panel.updater and panel.updater.isRunning()):
         return
-    panel.updater=Task(panel,lambda report,stop:bootstrap.updates())
-    def result(tag):
-        if tag:
+    def lookup(report,stop):
+        import json
+        tag=bootstrap.updates()
+        if not tag:return ""
+        release=bootstrap.github(bootstrap.REPO+"/releases/tags/"+tag)
+        if release["tag_name"]!=tag or release.get("draft"):
+            raise ValueError("Release changed")
+        notes=(release.get("body") or "")[:1600]
+        return json.dumps([tag,notes])
+    panel.updater=Task(panel,lookup)
+    def result(value):
+        import json
+        if value:
+            tag,panel.release_notes=json.loads(value)
             panel.new_tag=tag
             panel.update_button.show()
             panel.update_button.setText(panel.pick("Install update ","تثبيت تحديث ")+tag)
@@ -244,7 +255,7 @@ class Maintenance(QDialog):
     def __init__(self,panel,tag):
         super().__init__(panel)
         self.panel=panel
-        self.setWindowTitle(panel.pick("Verify and repair","فحص الملفات وإصلاحها"))
+        self.setWindowTitle("WAS77WAS Update Center")
         layout=QVBoxLayout(self)
         self.label=QLabel(panel.pick("Checking local files…","جارٍ فحص الملفات…"))
         self.bar=QProgressBar()
@@ -267,7 +278,7 @@ class Maintenance(QDialog):
     def progress(self,phase,pct):
         self.bar.setRange(0,100)
         self.bar.setValue(pct)
-        self.label.setText(self.panel.pick("Downloading changed files","تنزيل الملفات المتغيرة"))
+        self.label.setText(self.panel.pick("Download · rate · ETA","التنزيل · السرعة · الوقت المتبقي")+"\n"+phase)
 
     def fail(self,message):
         self.panel.status.setText(self.panel.pick("Repair unavailable. Check connection and free space.",

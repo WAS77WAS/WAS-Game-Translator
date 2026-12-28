@@ -69,3 +69,6 @@ py -3.12 src/main.py
 ```
 
 Use `WAS.exe --self-test` to test the packaged OCR and rendering path with synthetic data. The interactive first launch is also tested offscreen using `--startup-check`. Neither mode captures gameplay.
+
+## WAS77WAS Update Center
+Based on b19f26c. Settings checks for releases, shows release notes and resumes partial member transfers. Reopen Update after an interruption. Arabic notes come from the release publisher. Monitor Windows checks for packaged recovery and deployment status. No gameplay or GPU result implied.

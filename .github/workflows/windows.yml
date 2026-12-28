@@ -34,6 +34,7 @@ jobs:
         run: |
           $process = Start-Process -FilePath .\dist\WAS\WAS.exe -ArgumentList '--self-test' -WindowStyle Hidden -PassThru
           if (!$process.WaitForExit(60000) -or $process.ExitCode -ne 0) { throw "Packaged self-test failed" }
+      - run: python scripts/update_smoke.py
       - name: Bundle verified private engine and prepare offline weights
         env:
           PYTHONUTF8: 1
@@ -99,7 +100,7 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then echo "Preserving existing $tag"; exit 0; fi
           cd packages
           sha256sum *.exe *.zip WAS-Update.json > SHA256SUMS.txt
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "WAS Game Translator $tag" --notes "Windows x64 beta. Includes Translation Quality Monitor, optional local review and diagnostics export. Choose Setup or extract Portable. Unsigned. English Windows OCR required. Private runtime included. Full Offline includes Qwen3 1.7B. Standard setup downloads verified model weights with consent. Neither game has been verified." *.exe *.zip WAS-Update.json SHA256SUMS.txt
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "WAS Game Translator $tag" --notes "مركز التحديثات • استئناف الملف عند انقطاع الشبكة، عرض السرعة والوقت المتبقي، واختبار الاسترجاع عند الفشل. Windows x64 beta. Includes Translation Quality Monitor, optional local review and diagnostics export. Choose Setup or extract Portable. Unsigned. English Windows OCR required. Private runtime included. Full Offline includes Qwen3 1.7B. Standard setup downloads verified model weights with consent. Neither game has been verified." *.exe *.zip WAS-Update.json SHA256SUMS.txt
           mkdir verify
           cd verify
           for file in WAS-Game-Translator-Setup.exe WAS-Game-Translator-Portable.zip WAS-Game-Translator-Full-Offline.exe WAS-Update.json; do

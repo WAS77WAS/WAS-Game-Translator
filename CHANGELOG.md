@@ -124,3 +124,6 @@
 - release: Beta 15 guards against cross-speaker echoes and improves Arabic dialogue
 - docs: link Beta 15 downloads and verify public repair from Beta 14
 - docs: record verified Beta 15 rollback and held-out Arabic limitations
+
+## WAS77WAS Update Center
+Based on b19f26c. Settings checks for releases, shows release notes and resumes partial member transfers. Reopen Update after an interruption. Arabic notes come from the release publisher. Monitor Windows checks for packaged recovery and deployment status. No gameplay or GPU result implied.

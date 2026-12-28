@@ -232,3 +232,6 @@ Linux 91 passed with one Windows skip. Offscreen panel and staged menu-to-dialog
 Verified release tag f61e257, checksums, Windows packaging, local runtime recovery and retention after reinstall. See the completed public repair test below. Previous verified head f61e25754d23abb546e9836ee9855d9866804d61.
 
 [Public Beta 14 to 15 upgrade](https://github.com/WAS77WAS/WAS-Game-Translator/actions/runs/50481132194) passed with 3 changed files and 3,409,079 compressed bytes. Verified rollback, relaunch, selective two-file repair and unchanged model state. [New dialogue review](docs/beta15-evaluation.md) documents persistent CPU model errors. Previous verified head 7e7e3609da76a19ab02d13ffd8ffeafccb539df9.
+
+## WAS77WAS Update Center
+Based on b19f26c. Settings checks for releases, shows release notes and resumes partial member transfers. Reopen Update after an interruption. Arabic notes come from the release publisher. Monitor Windows checks for packaged recovery and deployment status. No gameplay or GPU result implied.

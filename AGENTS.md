@@ -36,3 +36,5 @@ Keep Translation Quality Monitor local and opt-in. Store unknown reference text 
 
 ## Beta 14 and later
 Keep the Arabic WAS77WAS home screen simple. Start must wait for either supported PC game. Pause capture outside the foreground game and resume safely without stopping a busy engine. Preserve F7 and F11/F12. Keep detailed logging consent separate from translation, even during zero-output sessions. Export locally to Desktop/WAS Logs or the chosen destination. Never commit personal logs, screenshots or captured text. Test attach/detach, first-run setup, lost focus, black frames and menu recovery. Distinguish model name from device requests and measured residency, and submitted rows from actual painting. Keep PR #1 open. Verify public checksums before linking releases.
+
+Apply UPDATE-CENTER.md to this project and subsequent releases.

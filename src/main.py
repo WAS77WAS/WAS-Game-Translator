@@ -54,6 +54,7 @@ class Panel(Dashboard,QWidget):
         self.device, self.use_cpu = gpu()
         self.updater = None
         self.new_tag = None
+        self.release_notes = ""
         folder = Path(os.getenv("LOCALAPPDATA", Path.home()))/"WAS-Game-Translator"
         folder.mkdir(parents=True, exist_ok=True)
         self.folder = folder
@@ -157,7 +158,9 @@ class Panel(Dashboard,QWidget):
         self.pack = button("Collect",self.quick_collect)
         self.more = button("Advanced",self.show_more)
         self.more.setCheckable(True)
+        self.center_title=QLabel("WAS77WAS Update Center · "+VERSION)
         self.update_button = button("Update",lambda:self.maintain(False))
+        layout.addWidget(self.center_title)
         self.repair_button = button("Repair",lambda:self.maintain(True))
 
         self.status = QLabel(self.pick("Ready","جاهز"))
@@ -187,18 +190,27 @@ class Panel(Dashboard,QWidget):
             self.status.setText(self.pick("Shortcut conflict ","اختصار محجوز ")+", ".join(self.keys.failed))
 
     def maintain(self,repair):
-        if self.worker or self.journal:
+        if self.worker or self.journal or any(j and j.isRunning() for j in (self.check_task,self.export_task,self.updater)):
             self.status.setText(self.pick("Stop the session first","أوقف الجلسة أولًا"))
             return
         if not repair and not self.new_tag:
             return check_updates(self)
-        if QMessageBox.question(self,"WAS",self.pick(
+        prompt=QMessageBox(self)
+        prompt.setWindowTitle("WAS77WAS Update Center")
+        prompt.setTextFormat(Qt.PlainText)
+        prompt.setStandardButtons(QMessageBox.Yes|QMessageBox.No)
+        prompt.setDefaultButton(QMessageBox.No)
+        details="الإصدار الحالي "+VERSION
+        if not repair:
+            details+="\nالإصدار الجديد "+self.new_tag+"\n"+self.release_notes
+        prompt.setText(details+"\n\n"+self.pick(
                 "Check GitHub, download changed files and restart if needed? Your settings and models stay in place.",
-                "هل توافق على فحص الملفات عبر GitHub وتنزيل المتغيّر وإعادة التشغيل عند الحاجة؟ ستبقى الإعدادات والنماذج."))!=QMessageBox.Yes:
+                "هل توافق على فحص الملفات عبر GitHub وتنزيل المتغيّر وإعادة التشغيل عند الحاجة؟ ستبقى الإعدادات والنماذج."))
+        if prompt.exec()!=QMessageBox.Yes or self.worker or self.journal:
             return
         dialog=Maintenance(self,"v"+VERSION if repair else self.new_tag)
         ok=dialog.exec()
-        if ok and dialog.target:
+        if ok and dialog.target and not self.worker and not self.journal:
             from maintenance import launch
             runtime.stop()
             try:
@@ -212,6 +224,7 @@ class Panel(Dashboard,QWidget):
 
     def show_more(self,enabled):
         self.update_button.setVisible(enabled or bool(self.new_tag))
+        self.center_title.setVisible(enabled or bool(self.new_tag))
         self.easy.setVisible(enabled)
         self.more.setText(self.pick("Back","العودة") if enabled else self.pick("Settings","الإعدادات"))
         for item in (self.fields,self.single,self.hide_button,self.reports,self.repair_button):

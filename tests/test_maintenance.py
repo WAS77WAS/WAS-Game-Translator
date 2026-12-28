@@ -41,3 +41,24 @@ class Update(unittest.TestCase):
         for name in ("../outside","engine/../x","models/user","_internal/C:/x"):
             with self.assertRaises(ValueError):
                 destination(Path.cwd(),name)
+
+    def test_resume_inside_member(self):
+        import zlib
+        plain=bytes(range(256))*400
+        packed=zlib.compress(plain)[2:-4]
+        info=dict(sha=hashlib.sha256(plain).hexdigest(),size=len(plain),offset=75,packed=len(packed))
+        requests=[]
+        def read(req,timeout):
+            start,end=map(int,req.get_header('Range')[6:].split('-'))
+            requests.append(start)
+            stream=io.BytesIO(packed[start-75:11 if start==75 else None])
+            stream.status=206
+            stream.getheader=lambda *a:f"bytes {start}-{end}/{end+20}"
+            return stream
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'WAS.exe'
+            with self.assertRaises(IOError):
+                unpack('https://example.org/a',info,path,read)
+            unpack('https://example.org/a',info,path,read)
+            self.assertEqual(requests,[75,86])
+            self.assertEqual(path.read_bytes(),plain)

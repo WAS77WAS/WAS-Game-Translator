@@ -25,24 +25,53 @@ def destination(base,key):
     return path
 
 
-def unpack(url,info,path,open_url=urllib.request.urlopen):
+def unpack(url,info,path,open_url=urllib.request.urlopen,progress=None,stop=None):
+    """Retain compressed bytes until an entire verified ZIP member is available."""
     first=info["offset"]
-    last=first+info["packed"]-1
-    req=urllib.request.Request(url,headers={"Range":f"bytes={first}-{last}","Accept-Encoding":"identity"})
+    size=info["packed"]
+    last=first+size-1
+    if first<0 or size<=0 or info["size"]<0 or not re.fullmatch("[a-f0-9]{64}",info["sha"]):
+        raise ValueError("Invalid entry")
     path.parent.mkdir(parents=True,exist_ok=True)
-    with open_url(req,timeout=60) as stream:
-        if stream.status!=206 or not stream.getheader("Content-Range","").startswith(f"bytes {first}-{last}/"):
-            raise ValueError("Server does not support byte ranges")
-        decoder=zlib.decompressobj(-15)
-        with path.open("wb") as out:
-            while block:=stream.read(512*1024):
+    part=path.with_name(path.name+"."+info["sha"][:16]+".partial")
+    if part.is_symlink() or path.is_symlink():
+        raise ValueError("Unexpected link")
+    offset=part.stat().st_size if part.exists() else 0
+    if offset>size:
+        part.unlink()
+        offset=0
+    if offset<size:
+        start=first+offset
+        req=urllib.request.Request(url,headers={"Range":f"bytes={start}-{last}","Accept-Encoding":"identity"})
+        with open_url(req,timeout=60) as stream:
+            if stream.status!=206 or not stream.getheader("Content-Range","").startswith(f"bytes {start}-{last}/"):
+                raise ValueError("Unexpected range")
+            with part.open("ab") as out:
+                while out.tell()<size:
+                    if stop and stop.is_set():
+                        raise InterruptedError()
+                    block=stream.read(min(512*1024,size-out.tell()))
+                    if not block or out.tell()+len(block)>size:
+                        raise IOError("Incomplete range")
+                    out.write(block)
+                    if progress:
+                        progress(out.tell(),len(block))
+    decoder=zlib.decompressobj(-15)
+    try:
+        with path.open("wb") as out,part.open("rb") as source:
+            while block:=source.read(512*1024):
                 out.write(decoder.decompress(block,max(1,info["size"]-out.tell()+1)))
                 if out.tell()>info["size"]:
                     raise ValueError("Oversized file")
             if not decoder.eof or decoder.unused_data:
                 raise ValueError("Partial ZIP entry")
-    if not valid(path,info["size"],info["sha"]):
-        raise ValueError("Update checksum")
+        if not valid(path,info["size"],info["sha"]):
+            raise ValueError("Update checksum")
+    except (ValueError,zlib.error) as exc:
+        path.unlink(missing_ok=True)
+        raise ValueError("Damaged update") from exc
+    finally:
+        part.unlink(missing_ok=True)
 
 
 def stage(base,folder,tag,report,stop):
@@ -69,19 +98,33 @@ def stage(base,folder,tag,report,stop):
             changes[key]=info
     if not changes:
         return ""
-    for i,(key,info) in enumerate(changes.items()):
+    total=sum(x["packed"] for x in changes.values())
+    done=received=0
+    started=time.monotonic()
+    def tick(position,count):
+        nonlocal received
+        received+=count
+        rate=received/max(.001,time.monotonic()-started)
+        current=done+position
+        phase=f"{current/1048576:.1f}/{total/1048576:.1f} MiB"
+        if rate:
+            phase+=f" · {rate/1024:.1f} KiB/s · ~{int((total-current)/rate)} s"
+        report(phase,min(99,100*current//total))
+    for key,info in changes.items():
         if stop.is_set():
             raise InterruptedError()
         path=destination(target/"new",key)
         if not valid(path,info["size"],info["sha"]):
             for attempt in range(3):
                 try:
-                    unpack(url+"WAS-Game-Translator-Portable.zip",info,path)
+                    unpack(url+"WAS-Game-Translator-Portable.zip",info,path,progress=tick,stop=stop)
                     break
                 except (OSError,ValueError):
                     if attempt==2 or stop.wait(2):
                         raise
-        report("update",100*(i+1)//len(changes))
+        done+=info["packed"]
+        tick(0,0)
+    report("SHA-256 ✓",100)
     (target/"changes.json").write_text(json.dumps(changes),encoding="utf8")
     return str(target)
 
@@ -121,7 +164,9 @@ def launch(base,target):
     helper=Path(tempfile.mkdtemp(prefix="was-update-",dir=target))
     shutil.copytree(base/"_internal",helper/"_internal")
     exe=shutil.copy2(base/"WAS.exe",helper/"WAS.exe")
-    subprocess.Popen([str(exe),"--apply-was",str(base),str(os.getpid())],cwd=helper)
+    with (target/"changes.json").open("rb") as stream:
+        digest=hashlib.file_digest(stream,"sha256").hexdigest()
+    subprocess.Popen([str(exe),"--apply-was",str(base),str(os.getpid()),digest],cwd=helper)
 
 
 def complete():
@@ -140,6 +185,9 @@ def complete():
     def check():
         subprocess.run([str(base/"WAS.exe"),"--startup-check"],timeout=60,check=True,cwd=base)
     try:
+        with (target/"changes.json").open("rb") as stream:
+            if hashlib.file_digest(stream,"sha256").hexdigest()!=sys.argv[4]:
+                raise ValueError("Changed update plan")
         apply(base,target,check)
     except Exception:
         ctypes.windll.user32.MessageBoxW(None,"تعذّر تطبيق التحديث. تحقق من النسخة السابقة.","WAS",16)
